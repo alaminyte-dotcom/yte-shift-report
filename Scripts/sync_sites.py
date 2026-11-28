@@ -56,16 +56,30 @@ def sheet_rows(ws):
     return rows
 
 
+COORD_RE = re.compile(r"(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)")
+
+
 def clean_address(raw):
-    """DISPATCH LOCATION is free text; keep the street address, drop notes."""
+    """DISPATCH LOCATION is free text. Keep BOTH the street address and the
+    GPS coordinates, e.g. '32812 W Gale Ave (36.181177, -120.388967)'."""
     t = re.sub(r"\s+", " ", raw or "").strip()
-    m = re.search(r"nearest physical address\s*:?\s*(.+?)\)?\s*$", t, re.I)
+    if not t:
+        return ""
+    cm = COORD_RE.search(t)
+    coords = f"{cm.group(1)}, {cm.group(2)}" if cm else ""
+    street = ""
+    m = re.search(r"nearest (?:physical )?address\s*:?\s*(.+?)\)?\s*$", t, re.I)
     if m:
-        return m.group(1).strip()
-    m = re.search(r"client provided address\s*:?\s*(.+?)\s*(?:\||$)", t, re.I)
-    if m:
-        return m.group(1).strip()
-    return re.sub(r"^MST\s+ph\w*\s+location\s*:?\s*", "", t, flags=re.I)
+        street = m.group(1).strip()
+    else:
+        m = re.search(r"client provided address\s*:?\s*(.+?)\s*(?:\||$)", t, re.I)
+        if m:
+            street = m.group(1).strip()
+        elif not cm:
+            street = re.sub(r"^MST\s+ph\w*\s+location\s*:?\s*", "", t, flags=re.I)
+    if street and coords:
+        return f"{street} ({coords})"
+    return street or coords
 
 
 def build_map(rows):
