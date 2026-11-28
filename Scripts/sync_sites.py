@@ -56,6 +56,18 @@ def sheet_rows(ws):
     return rows
 
 
+def clean_address(raw):
+    """DISPATCH LOCATION is free text; keep the street address, drop notes."""
+    t = re.sub(r"\s+", " ", raw or "").strip()
+    m = re.search(r"nearest physical address\s*:?\s*(.+?)\)?\s*$", t, re.I)
+    if m:
+        return m.group(1).strip()
+    m = re.search(r"client provided address\s*:?\s*(.+?)\s*(?:\||$)", t, re.I)
+    if m:
+        return m.group(1).strip()
+    return re.sub(r"^MST\s+ph\w*\s+location\s*:?\s*", "", t, flags=re.I)
+
+
 def build_map(rows):
     for h_idx, row in enumerate(rows[:15]):
         low = [c.lower() for c in row]
@@ -64,6 +76,7 @@ def build_map(rows):
         if id_col is None or comp_col is None:
             continue
         city_col = next((i for i, h in enumerate(low) if re.search(r"\bcity\b", h)), None)
+        addr_col = next((i for i, h in enumerate(low) if re.search(r"dispatch|address", h)), None)
         out = {}
         for row in rows[h_idx + 1:]:
             if id_col >= len(row):
@@ -73,7 +86,8 @@ def build_map(rows):
             if not m or not client:
                 continue
             city = row[city_col] if city_col is not None and city_col < len(row) else ""
-            out[unit_key(m)] = {"company": client, "site": city}
+            addr = clean_address(row[addr_col]) if addr_col is not None and addr_col < len(row) else ""
+            out[unit_key(m)] = {"company": client, "site": city, "address": addr}
         if out:
             return out
     return {}
