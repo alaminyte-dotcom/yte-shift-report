@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#081526">
     <title>YTE | Standardized Network & Shift Report System</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Inter', sans-serif; }
@@ -20,7 +21,7 @@
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
             }
-            header, #apiModal, #formColumn, #previewTopBar, .no-print {
+            header, #apiModal, #siteModal, #formColumn, #previewTopBar, .no-print {
                 display: none !important;
             }
             main {
@@ -55,14 +56,20 @@
             <div class="flex items-center space-x-3">
                 <img src="logo.png" alt="YTE Logo" class="h-10 bg-white px-2 py-1 rounded" onerror="this.style.display='none'">
                 <div>
-                    <h1 class="text-base font-bold tracking-tight text-white">YTE Control Room — Standardized Report Portal (v4.6)</h1>
+                    <h1 class="text-base font-bold tracking-tight text-white">YTE Control Room — Standardized Report Portal (v4.8)</h1>
                     <p class="text-[11px] text-sky-300">Shift Handover & Regular Network Status Generator</p>
                 </div>
             </div>
-            <button type="button" id="openApiBtn" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition cursor-pointer">
-                <span>⚙️</span>
-                <span id="apiStatusText">Set AI Key</span>
-            </button>
+            <div class="flex items-center space-x-2">
+                <button type="button" id="openSiteBtn" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition cursor-pointer">
+                    <span>📋</span>
+                    <span id="siteStatusText">Site List</span>
+                </button>
+                <button type="button" id="openApiBtn" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition cursor-pointer">
+                    <span>⚙️</span>
+                    <span id="apiStatusText">Set AI Key</span>
+                </button>
+            </div>
         </div>
     </header>
 
@@ -75,6 +82,45 @@
                 <button type="button" id="cancelApiBtn" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">Cancel</button>
                 <button type="button" id="saveApiBtn" class="px-4 py-2 text-xs font-bold bg-[#081526] text-white rounded-lg hover:bg-slate-800 cursor-pointer">Save Key</button>
             </div>
+        </div>
+    </div>
+
+    <div id="siteModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-start">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900">MST / MSU Site Directory</h3>
+                    <p class="text-xs text-slate-600">Unit ID লিখলেই এই লিস্ট থেকে Company / Site নাম আপনাআপনি বসে যাবে।</p>
+                </div>
+                <button type="button" id="closeSiteBtn" class="text-slate-400 hover:text-slate-700 text-lg font-bold cursor-pointer">✕</button>
+            </div>
+
+            <div id="siteDirStatus" class="text-xs p-2.5 rounded-lg border bg-slate-50 border-slate-200 text-slate-700">No site list loaded yet.</div>
+
+            <div class="border border-slate-200 rounded-lg p-3 space-y-2">
+                <p class="text-xs font-bold text-slate-800">A. Auto-Sync Link (sheet আপডেট হলে নিজে থেকেই আপডেট হবে)</p>
+                <p class="text-[11px] text-slate-500">ডিফল্টভাবে অ্যাপ SharePoint sheet থেকে বানানো <code>sites.json</code> পড়ে (GitHub প্রতি ~১৫ মিনিটে আপডেট করে)। অন্য CSV/JSON লিংক দিতে চাইলে এখানে দিন। অ্যাপ খুললে ও প্রতি ১৫ মিনিটে নতুন ডেটা আনবে।</p>
+                <input type="text" id="siteSyncUrl" placeholder="https://.../sites.csv" class="w-full border border-slate-300 rounded-lg p-2 text-xs font-mono">
+                <div class="flex space-x-2">
+                    <button type="button" id="saveSyncBtn" class="px-3 py-1.5 text-xs font-bold bg-[#081526] text-white rounded-lg hover:bg-slate-800 cursor-pointer">Save & Sync Now</button>
+                    <button type="button" id="clearSyncBtn" class="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">Remove Link</button>
+                </div>
+            </div>
+
+            <div class="border border-slate-200 rounded-lg p-3 space-y-2">
+                <p class="text-xs font-bold text-slate-800">B. Upload Sheet (Excel / CSV)</p>
+                <p class="text-[11px] text-slate-500">SharePoint থেকে sheet ডাউনলোড করে এখানে দিন। Unit ID ও Company কলাম নিজে থেকে চিনে নেবে।</p>
+                <input type="file" id="siteFileInput" accept=".xlsx,.xls,.csv" class="w-full text-xs">
+            </div>
+
+            <div class="border border-slate-200 rounded-lg p-3 space-y-2">
+                <p class="text-xs font-bold text-slate-800">C. Paste from Sheet</p>
+                <p class="text-[11px] text-slate-500">sheet থেকে হেডারসহ কলামগুলো কপি করে এখানে পেস্ট করুন।</p>
+                <textarea id="sitePasteInput" rows="4" placeholder="Unit ID	Company	Site&#10;MSU-51	AMB Patrol	Dallas Yard" class="w-full border border-slate-300 rounded-lg p-2 text-[11px] font-mono"></textarea>
+                <button type="button" id="importPasteBtn" class="px-3 py-1.5 text-xs font-bold bg-[#081526] text-white rounded-lg hover:bg-slate-800 cursor-pointer">Import Pasted Data</button>
+            </div>
+
+            <div id="siteDirPreview" class="text-[11px] max-h-40 overflow-y-auto border border-slate-200 rounded-lg hidden"></div>
         </div>
     </div>
 
@@ -156,6 +202,24 @@
                     </select>
                 </div>
                 <textarea id="generalSummary" rows="3" class="w-full border border-slate-300 rounded-lg p-2 text-xs">All remaining active MST/MSU units are online and operating normally. No suspicious activity or security breaches observed across monitored sites during this period. Continuous live monitoring is ongoing.</textarea>
+            </div>
+
+            <div class="border-t pt-4 space-y-2">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-900">5. Weather & Camera Visibility</label>
+                        <p class="text-[11px] text-slate-500">Fog, snow, rain, frost ইত্যাদির কারণে যেসব MST/MSU-তে ভিউ খারাপ।</p>
+                    </div>
+                    <select id="visibilityStatus" class="border border-slate-300 rounded p-1 text-[11px] font-bold bg-slate-50">
+                        <option value="CLEAR">All Clear (No Visibility Issue)</option>
+                        <option value="AFFECTED">Visibility Affected</option>
+                    </select>
+                </div>
+                <div id="visAffectedBox" class="hidden space-y-2">
+                    <div id="visContainer" class="space-y-2"></div>
+                    <button type="button" id="addVisBtn" class="bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer">+ Add Affected Unit</button>
+                </div>
+                <textarea id="visSummary" rows="2" class="w-full border border-slate-300 rounded-lg p-2 text-xs">All monitored MST/MSU camera feeds have clear visibility. No weather-related visibility issues (fog, snow, rain or frost) were observed during this period.</textarea>
             </div>
 
             <div id="aiFeedbackBox" class="hidden text-xs p-2.5 rounded-lg border"></div>
@@ -303,10 +367,38 @@
                     </div>
                 </div>
 
+                <div class="mb-6 avoid-break">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <div class="flex items-center space-x-2">
+                            <span class="bg-[#081526] text-white text-[10px] font-bold px-2 py-0.5 rounded">04</span>
+                            <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#081526]">Weather & Camera Visibility</h2>
+                        </div>
+                        <span id="prevVisBadge" class="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] font-bold px-2 py-0.5 rounded-full">ALL CLEAR</span>
+                    </div>
+                    <div id="prevVisTableWrap" class="hidden border border-sky-200 rounded-xl overflow-hidden bg-sky-50/40 mb-2">
+                        <table class="w-full text-left text-[11px]">
+                            <thead>
+                                <tr class="border-b border-sky-200 text-sky-900 font-extrabold uppercase text-[9px]">
+                                    <th class="p-2.5">UNIT</th>
+                                    <th class="p-2.5">CLIENT / SITE</th>
+                                    <th class="p-2.5">CAUSE</th>
+                                    <th class="p-2.5">SEVERITY</th>
+                                    <th class="p-2.5">AFFECTED CAMS</th>
+                                    <th class="p-2.5">REMARKS</th>
+                                </tr>
+                            </thead>
+                            <tbody id="prevVisTableBody" class="divide-y divide-dashed divide-sky-200"></tbody>
+                        </table>
+                    </div>
+                    <div id="prevVisBox" class="text-[11px] text-slate-700 leading-relaxed bg-emerald-50/50 p-2.5 rounded-lg border border-emerald-200">
+                        All monitored MST/MSU camera feeds have clear visibility.
+                    </div>
+                </div>
+
                 <div class="grid grid-cols-12 gap-4 mb-6 avoid-break">
                     <div class="col-span-5">
                         <div class="flex items-center space-x-2 mb-1.5">
-                            <span class="bg-[#081526] text-white text-[10px] font-bold px-2 py-0.5 rounded">04</span>
+                            <span class="bg-[#081526] text-white text-[10px] font-bold px-2 py-0.5 rounded">05</span>
                             <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-[#081526]">Warehouse Units</h2>
                         </div>
                         <div id="prevWarehouseList" class="bg-slate-50 border border-slate-200 p-2.5 rounded-lg flex flex-wrap gap-1.5 text-xs text-slate-500 min-h-[60px]">
@@ -317,7 +409,7 @@
                     <div class="col-span-7">
                         <div class="flex items-center justify-between mb-1.5">
                             <div class="flex items-center space-x-2">
-                                <span class="bg-[#081526] text-white text-[10px] font-bold px-2 py-0.5 rounded">05</span>
+                                <span class="bg-[#081526] text-white text-[10px] font-bold px-2 py-0.5 rounded">06</span>
                                 <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-[#081526]">General Security Update</h2>
                             </div>
                             <span id="prevSecurityBadge" class="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] font-bold px-2 py-0.5 rounded-full">
@@ -337,6 +429,8 @@
             </div>
         </div>
     </main>
+
+    <datalist id="unitIdList"></datalist>
 
     <script>
     (function() {
@@ -404,11 +498,12 @@
                 '<div class="grid grid-cols-3 gap-2">' +
                     '<div>' +
                         '<label class="block text-[10px] font-bold text-slate-600">Unit ID</label>' +
-                        '<input type="text" placeholder="MSU-51" class="u-id border border-slate-300 rounded p-1.5 text-xs w-full">' +
+                        '<input type="text" placeholder="MSU-51" list="unitIdList" class="u-id border border-slate-300 rounded p-1.5 text-xs w-full">' +
                     '</div>' +
                     '<div>' +
                         '<label class="block text-[10px] font-bold text-slate-600">Client / Site</label>' +
                         '<input type="text" placeholder="AMB Patrol" class="u-client border border-slate-300 rounded p-1.5 text-xs w-full">' +
+                        '<p class="u-site-hint text-[9px] text-sky-700 mt-0.5"></p>' +
                     '</div>' +
                     '<div>' +
                         '<label class="block text-[10px] font-bold text-slate-600">Unit State</label>' +
@@ -462,6 +557,394 @@
 
             container.appendChild(card);
             updatePreview();
+        }
+
+        /* ================= SITE DIRECTORY (MST/MSU -> Company) ================= */
+        var SITE_DIR_KEY = 'yte_site_directory';
+        var SITE_SYNC_KEY = 'yte_site_sync_url';
+        var siteDir = { map: {}, updated: null, source: '' };
+
+        function escHtml(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, function(ch) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+            });
+        }
+
+        function normUnitId(raw) {
+            var s = String(raw || '').toUpperCase().replace(/\s+/g, '');
+            var m = s.match(/^(MSU|MST)[-_#]?0*(\d+)([A-Z]*)$/);
+            if (m) return m[1] + '-' + m[2] + m[3];
+            return s;
+        }
+
+        function loadSiteDir() {
+            try {
+                var saved = JSON.parse(localStorage.getItem(SITE_DIR_KEY) || 'null');
+                if (saved && saved.map) siteDir = saved;
+            } catch (e) {}
+            refreshSiteDirUI();
+        }
+
+        function saveSiteDir(map, source) {
+            siteDir = { map: map, updated: new Date().toISOString(), source: source };
+            try { localStorage.setItem(SITE_DIR_KEY, JSON.stringify(siteDir)); } catch (e) {}
+            refreshSiteDirUI();
+            applyLookupToAll(false);
+        }
+
+        // Sheet rule: bare number = MSU, "Tower <n>" = MST.  Keys look like "MSU-36" / "MST-12".
+        function unitKey(raw) {
+            var m = String(raw || '').toUpperCase().replace(/\s+/g, '').match(/^(MSU|MST|TOWER)?[-_#.]?0*(\d+)([A-Z]?)$/);
+            if (!m) return '';
+            var type = (m[1] === 'MST' || m[1] === 'TOWER') ? 'MST' : 'MSU';
+            return type + '-' + m[2] + m[3];
+        }
+
+        function lookupUnit(rawId) {
+            var key = unitKey(rawId);
+            return key ? (siteDir.map[key] || null) : null;
+        }
+
+        // Serial order for the final report: all MSU by number, then all MST by number.
+        // Anything that is not a recognisable unit id goes last (original order kept).
+        function unitSortKey(raw) {
+            var k = unitKey(raw);
+            var m = k && k.match(/^(MSU|MST)-(\d+)([A-Z]?)$/);
+            if (!m) return { t: 9, n: 0, s: String(raw || '') };
+            return { t: m[1] === 'MSU' ? 0 : 1, n: parseInt(m[2], 10), s: m[3] };
+        }
+
+        function cmpUnits(a, b) {
+            var x = unitSortKey(a), y = unitSortKey(b);
+            if (x.t !== y.t) return x.t - y.t;
+            if (x.n !== y.n) return x.n - y.n;
+            return x.s.localeCompare(y.s);
+        }
+
+        function rowsToDirectory(rows) {
+            // rows = array of arrays; find header row + columns automatically
+            var idRe = /^\s*(MSU|MST|TOWER)?\s*[-_#.]?\s*\d+[A-Z]?\s*$/i;
+            var headerIdx = -1, idCol = -1, compCol = -1, siteCol = -1, cityCol = -1;
+
+            for (var r = 0; r < Math.min(rows.length, 15) && headerIdx === -1; r++) {
+                var row = rows[r] || [];
+                for (var c = 0; c < row.length; c++) {
+                    var h = String(row[c] || '').trim().toLowerCase();
+                    if (!h) continue;
+                    if (idCol === -1 && /(unit|mst|msu|trailer|device|asset)/.test(h) && !idRe.test(h)) idCol = c;
+                    if (compCol === -1 && /(company|client|customer|account|owner)/.test(h)) compCol = c;
+                    if (siteCol === -1 && /(site|location|address|project)/.test(h) && c !== compCol) siteCol = c;
+                    if (cityCol === -1 && /\bcity\b/.test(h)) cityCol = c;
+                }
+                if (idCol !== -1 && (compCol !== -1 || siteCol !== -1)) headerIdx = r;
+                else { idCol = -1; compCol = -1; siteCol = -1; cityCol = -1; }
+            }
+
+            // Fallback: detect ID column from data values
+            if (headerIdx === -1) {
+                var counts = {};
+                rows.slice(0, 50).forEach(function(row) {
+                    (row || []).forEach(function(v, c) { if (idRe.test(String(v || '').trim())) counts[c] = (counts[c] || 0) + 1; });
+                });
+                var best = Object.keys(counts).sort(function(a, b) { return counts[b] - counts[a]; })[0];
+                if (best === undefined) return null;
+                idCol = Number(best);
+                compCol = idCol + 1;
+                headerIdx = -1;
+            }
+            if (compCol === -1) { compCol = siteCol; siteCol = -1; }
+
+            var map = {};
+            for (var i = headerIdx + 1; i < rows.length; i++) {
+                var rw = rows[i] || [];
+                var idVal = String(rw[idCol] || '').trim();
+                if (!idRe.test(idVal)) continue;
+                var comp = String(rw[compCol] == null ? '' : rw[compCol]).trim();
+                var site = siteCol !== -1 ? String(rw[siteCol] == null ? '' : rw[siteCol]).trim() : '';
+                var city = cityCol !== -1 ? String(rw[cityCol] == null ? '' : rw[cityCol]).trim() : '';
+                if (!comp && !site) continue;
+                var hintTxt = city || (site.length > 60 ? site.slice(0, 57) + '...' : site);
+                var k = unitKey(idVal);
+                if (k) map[k] = { company: comp || site, site: comp ? hintTxt : city };
+            }
+            return Object.keys(map).length ? map : null;
+        }
+
+        function parseDelimited(text) {
+            var lines = String(text || '').replace(/\r/g, '').split('\n').filter(function(l) { return l.trim(); });
+            var delim = lines[0] && lines[0].indexOf('\t') !== -1 ? '\t' : ',';
+            return lines.map(function(line) {
+                if (delim === '\t') return line.split('\t');
+                var out = [], cur = '', q = false;
+                for (var i = 0; i < line.length; i++) {
+                    var ch = line[i];
+                    if (ch === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++; } else q = !q; }
+                    else if (ch === ',' && !q) { out.push(cur); cur = ''; }
+                    else cur += ch;
+                }
+                out.push(cur);
+                return out;
+            });
+        }
+
+        function jsonToRows(data) {
+            if (data && Array.isArray(data.value)) data = data.value;        // Power Automate / Graph style
+            if (data && Array.isArray(data.values)) return data.values;      // Graph range
+            if (!Array.isArray(data) || !data.length) return [];
+            if (Array.isArray(data[0])) return data;
+            var keys = Object.keys(data[0]);
+            return [keys].concat(data.map(function(o) { return keys.map(function(k) { return o[k]; }); }));
+        }
+
+        function importRows(rows, sourceLabel) {
+            var map = rowsToDirectory(rows);
+            if (!map) {
+                setSiteStatus('Sheet থেকে MST/MSU নম্বর ও Company কলাম খুঁজে পাওয়া যায়নি। হেডারে "Unit" ও "Company" নাম আছে কিনা দেখুন।', true);
+                return false;
+            }
+            saveSiteDir(map, sourceLabel);
+            return true;
+        }
+
+        function handleSiteFile(file) {
+            if (!file) return;
+            var reader = new FileReader();
+            var isCsv = /\.csv$/i.test(file.name);
+            reader.onload = function(ev) {
+                try {
+                    var rows;
+                    if (isCsv) {
+                        rows = parseDelimited(ev.target.result);
+                    } else {
+                        if (typeof XLSX === 'undefined') { setSiteStatus('Excel reader লোড হয়নি — ইন্টারনেট চেক করুন বা CSV দিন।', true); return; }
+                        var wb = XLSX.read(ev.target.result, { type: 'array' });
+                        rows = [];
+                        var found = null;
+                        wb.SheetNames.forEach(function(n) {
+                            if (found) return;
+                            var ws = wb.Sheets[n];
+                            (ws['!merges'] || []).forEach(function(m) {
+                                var tl = ws[XLSX.utils.encode_cell(m.s)];
+                                if (!tl) return;
+                                for (var R = m.s.r; R <= m.e.r; R++) for (var C = m.s.c; C <= m.e.c; C++) {
+                                    var addr = XLSX.utils.encode_cell({ r: R, c: C });
+                                    if (!ws[addr]) ws[addr] = { t: tl.t, v: tl.v };
+                                }
+                            });
+                            var r = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+                            if (rowsToDirectory(r)) { found = r; }
+                        });
+                        rows = found || [];
+                    }
+                    importRows(rows, 'File: ' + file.name);
+                } catch (err) {
+                    setSiteStatus('ফাইল পড়া যায়নি: ' + err.message, true);
+                }
+            };
+            if (isCsv) reader.readAsText(file); else reader.readAsArrayBuffer(file);
+        }
+
+        async function syncFromUrl(silent) {
+            var custom = (localStorage.getItem(SITE_SYNC_KEY) || '').trim();
+            var url = custom || 'sites.json';
+            try {
+                var res = await fetch(url + (url.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now(), { cache: 'no-store' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                var text = await res.text();
+                var rows, parsed = null;
+                try { parsed = JSON.parse(text); } catch (e) {}
+                if (parsed && parsed.map && typeof parsed.map === 'object') {
+                    if (!Object.keys(parsed.map).length) throw new Error('empty list');
+                    var srcLbl = 'Auto-Sync from SharePoint' + (parsed.updated ? ', sheet read ' + new Date(parsed.updated).toLocaleString('en-GB') : '');
+                    saveSiteDir(parsed.map, srcLbl);
+                    if (!silent) setSiteStatus(null);
+                    return;
+                }
+                rows = parsed ? jsonToRows(parsed) : parseDelimited(text);
+                var ok = importRows(rows, 'Auto-Sync');
+                if (ok && !silent) setSiteStatus(null);
+            } catch (err) {
+                if (!silent) setSiteStatus('Auto-sync ব্যর্থ (' + err.message + ')। লিংকটা পাবলিক ও CORS-allowed কিনা দেখুন। আগের সেভ করা লিস্ট ব্যবহার হচ্ছে।', true);
+            }
+        }
+
+        function setSiteStatus(errMsg, isErr) {
+            var box = byId('siteDirStatus');
+            if (!box) return;
+            if (errMsg) {
+                box.className = 'text-xs p-2.5 rounded-lg border ' + (isErr ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-emerald-50 border-emerald-300 text-emerald-800');
+                box.textContent = errMsg;
+                return;
+            }
+            refreshSiteDirUI();
+        }
+
+        function refreshSiteDirUI() {
+            var count = Object.keys(siteDir.map || {}).length;
+            var statusTxt = byId('siteStatusText');
+            if (statusTxt) statusTxt.textContent = count ? ('Site List (' + count + ')') : 'Site List';
+
+            var box = byId('siteDirStatus');
+            if (box) {
+                if (count) {
+                    var dt = siteDir.updated ? new Date(siteDir.updated).toLocaleString('en-GB') : '';
+                    box.className = 'text-xs p-2.5 rounded-lg border bg-emerald-50 border-emerald-300 text-emerald-800';
+                    box.textContent = count + ' টি MST/MSU লোড আছে। শেষ আপডেট: ' + dt + ' (' + (siteDir.source || '') + ')';
+                } else {
+                    box.className = 'text-xs p-2.5 rounded-lg border bg-slate-50 border-slate-200 text-slate-700';
+                    box.textContent = 'এখনো কোনো site list লোড হয়নি।';
+                }
+            }
+
+            var dl = byId('unitIdList');
+            if (dl) {
+                dl.innerHTML = Object.keys(siteDir.map || {}).sort(function(a, b) {
+                    return a.localeCompare(b, undefined, { numeric: true });
+                }).map(function(k) {
+                    return '<option value="' + escHtml(k) + '">' + escHtml(siteDir.map[k].company) + '</option>';
+                }).join('');
+            }
+
+            var prev = byId('siteDirPreview');
+            if (prev) {
+                if (count) {
+                    prev.classList.remove('hidden');
+                    prev.innerHTML = '<table class="w-full"><tbody>' + Object.keys(siteDir.map).sort(function(a, b) {
+                        return a.localeCompare(b, undefined, { numeric: true });
+                    }).map(function(k) {
+                        var v = siteDir.map[k];
+                        return '<tr class="border-b border-slate-100"><td class="p-1.5 font-bold text-[#081526]">' + escHtml(k) + '</td><td class="p-1.5">' + escHtml(v.company) + '</td><td class="p-1.5 text-slate-500">' + escHtml(v.site) + '</td></tr>';
+                    }).join('') + '</tbody></table>';
+                } else {
+                    prev.classList.add('hidden');
+                }
+            }
+            var urlInp = byId('siteSyncUrl');
+            if (urlInp) urlInp.value = localStorage.getItem(SITE_SYNC_KEY) || '';
+        }
+
+        // Fill company for one row (unit card or weather row). Only overwrites if empty or previously auto-filled.
+        function applyLookupToRow(row, force) {
+            var idInp = row.querySelector('.u-id, .v-id');
+            var clInp = row.querySelector('.u-client, .v-client');
+            var hint = row.querySelector('.u-site-hint, .v-site-hint');
+            if (!idInp || !clInp) return;
+            var hit = lookupUnit(idInp.value);
+            if (hit) {
+                if (force || !clInp.value.trim() || clInp.getAttribute('data-auto') === '1') {
+                    clInp.value = hit.company;
+                    clInp.setAttribute('data-auto', '1');
+                }
+                if (hint) hint.textContent = hit.site ? ('📍 ' + hit.site) : '✓ Site list থেকে';
+            } else {
+                if (clInp.getAttribute('data-auto') === '1') { clInp.value = ''; clInp.removeAttribute('data-auto'); }
+                if (hint) hint.textContent = (idInp.value.trim() && Object.keys(siteDir.map).length) ? 'Site list-এ পাওয়া যায়নি' : '';
+            }
+        }
+
+        function applyLookupToAll(force) {
+            document.querySelectorAll('.unit-card, .vis-row').forEach(function(r) { applyLookupToRow(r, force); });
+            updatePreview();
+        }
+
+        /* ================= WEATHER & VISIBILITY ================= */
+        var VIS_CLEAR_TEXT = 'All monitored MST/MSU camera feeds have clear visibility. No weather-related visibility issues (fog, snow, rain or frost) were observed during this period.';
+        var VIS_AFFECTED_TEXT = 'Camera visibility is currently reduced at the units listed above due to weather conditions. Feeds remain online and under continuous monitoring; visibility will be re-checked as conditions improve. All other units have clear visibility.';
+
+        function createVisRow() {
+            var box = byId('visContainer');
+            if (!box) return;
+            var row = document.createElement('div');
+            row.className = 'vis-row bg-sky-50 p-2.5 rounded-lg border border-sky-200 space-y-2';
+            row.innerHTML =
+                '<div class="grid grid-cols-3 gap-2">' +
+                    '<div><label class="block text-[10px] font-bold text-slate-600">Unit ID</label>' +
+                        '<input type="text" placeholder="MST-12" list="unitIdList" class="v-id border border-slate-300 rounded p-1.5 text-xs w-full"></div>' +
+                    '<div><label class="block text-[10px] font-bold text-slate-600">Client / Site</label>' +
+                        '<input type="text" placeholder="Auto from site list" class="v-client border border-slate-300 rounded p-1.5 text-xs w-full">' +
+                        '<p class="v-site-hint text-[9px] text-sky-700 mt-0.5"></p></div>' +
+                    '<div><label class="block text-[10px] font-bold text-slate-600">Cause</label>' +
+                        '<select class="v-cause border border-slate-300 rounded p-1.5 text-xs w-full font-semibold">' +
+                            '<option>Fog</option><option>Snow</option><option>Rain</option><option>Frost / Ice on Lens</option>' +
+                            '<option>Water Droplets on Lens</option><option>Storm / Strong Wind</option><option>Low Light / Glare</option><option>Other</option>' +
+                        '</select></div>' +
+                '</div>' +
+                '<div class="grid grid-cols-12 gap-2 items-end">' +
+                    '<div class="col-span-3"><label class="block text-[10px] font-bold text-slate-600">Severity</label>' +
+                        '<select class="v-sev border border-slate-300 rounded p-1.5 text-xs w-full font-semibold">' +
+                            '<option value="Partial">Partial</option><option value="Severe">Severe</option><option value="No View">No View</option>' +
+                        '</select></div>' +
+                    '<div class="col-span-2"><label class="block text-[10px] font-bold text-slate-600">Cams</label>' +
+                        '<input type="text" placeholder="All / 2" class="v-cams border border-slate-300 rounded p-1.5 text-xs w-full"></div>' +
+                    '<div class="col-span-6"><label class="block text-[10px] font-bold text-slate-600">Remarks</label>' +
+                        '<input type="text" placeholder="e.g., Dense fog since 5 AM, PTZ view blurred" class="v-note border border-slate-300 rounded p-1.5 text-xs w-full"></div>' +
+                    '<div class="col-span-1 text-right"><button type="button" class="remove-vis-btn text-red-600 hover:text-red-800 text-sm font-bold cursor-pointer" title="Remove">✕</button></div>' +
+                '</div>';
+            box.appendChild(row);
+            updatePreview();
+        }
+
+        function setVisibilityMode(mode, resetText) {
+            var affBox = byId('visAffectedBox');
+            var sum = byId('visSummary');
+            if (affBox) affBox.classList.toggle('hidden', mode !== 'AFFECTED');
+            if (mode === 'AFFECTED' && byId('visContainer') && !byId('visContainer').children.length) createVisRow();
+            if (resetText && sum) sum.value = mode === 'AFFECTED' ? VIS_AFFECTED_TEXT : VIS_CLEAR_TEXT;
+            updatePreview();
+        }
+
+        function renderVisibilityPreview() {
+            var mode = byId('visibilityStatus') ? byId('visibilityStatus').value : 'CLEAR';
+            var badge = byId('prevVisBadge');
+            var wrap = byId('prevVisTableWrap');
+            var body = byId('prevVisTableBody');
+            var box = byId('prevVisBox');
+            var sumTxt = byId('visSummary') ? byId('visSummary').value.trim() : '';
+            if (!badge || !wrap || !body || !box) return;
+
+            var rows = [];
+            if (mode === 'AFFECTED') {
+                document.querySelectorAll('.vis-row').forEach(function(r) {
+                    var id = r.querySelector('.v-id').value.trim();
+                    if (!id) return;
+                    rows.push({
+                        id: unitKey(id) || id,
+                        client: r.querySelector('.v-client').value.trim() || '—',
+                        cause: r.querySelector('.v-cause').value,
+                        sev: r.querySelector('.v-sev').value,
+                        cams: r.querySelector('.v-cams').value.trim() || 'All',
+                        note: r.querySelector('.v-note').value.trim() || '—'
+                    });
+                });
+            }
+
+            rows.sort(function(a, b) { return cmpUnits(a.id, b.id); });
+
+            if (mode === 'AFFECTED' && rows.length) {
+                badge.className = 'bg-sky-100 text-sky-900 border border-sky-300 text-[9px] font-bold px-2 py-0.5 rounded-full';
+                badge.textContent = rows.length + (rows.length > 1 ? ' UNITS' : ' UNIT') + ' AFFECTED';
+                wrap.classList.remove('hidden');
+                body.innerHTML = rows.map(function(v) {
+                    var sevCls = v.sev === 'Partial' ? 'text-amber-700' : 'text-red-700';
+                    return '<tr>' +
+                        '<td class="p-2.5 font-extrabold text-[#081526]">' + escHtml(v.id) + '</td>' +
+                        '<td class="p-2.5 font-medium text-slate-700">' + escHtml(v.client) + '</td>' +
+                        '<td class="p-2.5 font-bold text-sky-900">' + escHtml(v.cause) + '</td>' +
+                        '<td class="p-2.5 font-extrabold ' + sevCls + '">' + escHtml(v.sev) + '</td>' +
+                        '<td class="p-2.5 text-slate-700">' + escHtml(v.cams) + '</td>' +
+                        '<td class="p-2.5 text-slate-600">' + escHtml(v.note) + '</td>' +
+                    '</tr>';
+                }).join('');
+                box.className = 'text-[11px] text-slate-700 leading-relaxed bg-sky-50/50 p-2.5 rounded-lg border border-sky-200';
+                box.textContent = sumTxt || VIS_AFFECTED_TEXT;
+            } else {
+                badge.className = 'bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] font-bold px-2 py-0.5 rounded-full';
+                badge.textContent = 'ALL CLEAR';
+                wrap.classList.add('hidden');
+                body.innerHTML = '';
+                box.className = 'text-[11px] text-slate-700 leading-relaxed bg-emerald-50/50 p-2.5 rounded-lg border border-emerald-200';
+                box.textContent = (mode === 'CLEAR' ? sumTxt : '') || VIS_CLEAR_TEXT;
+            }
         }
 
         function showFeedback(msg, isError) {
@@ -720,8 +1203,11 @@
             var cardIndex = 0;
             var clientMap = {};
 
-            cards.forEach(function(card) {
+            Array.prototype.slice.call(cards).sort(function(a, b) {
+                return cmpUnits(a.querySelector('.u-id').value, b.querySelector('.u-id').value);
+            }).forEach(function(card) {
                 var id = card.querySelector('.u-id').value.trim();
+                id = unitKey(id) || id;   // show "3" as MSU-3 and "Tower 5" as MST-5 in the report
                 var client = card.querySelector('.u-client').value.trim();
                 var state = card.querySelector('.u-state').value;
                 var camOn = card.querySelector('.u-cam-on').value || 0;
@@ -832,7 +1318,7 @@
             var whContainer = byId('prevWarehouseList');
             var whCount = 0;
             if (whRaw && whContainer) {
-                var items = whRaw.split(',').map(function(s) { return s.trim(); }).filter(Boolean);
+                var items = whRaw.split(',').map(function(s) { return s.trim(); }).filter(Boolean).map(function(s) { return unitKey(s) || s; }).sort(cmpUnits);
                 whCount = items.length;
                 whContainer.innerHTML = items.map(function(item) {
                     return '<span class="bg-white border border-slate-300 text-[#081526] font-bold px-2 py-0.5 rounded text-[11px]">' + item + '</span>';
@@ -892,6 +1378,8 @@
             if (byId('kpiLaggingCount')) byId('kpiLaggingCount').textContent = String(laggingCount).padStart(2, '0');
             if (byId('kpiWarehouseCount')) byId('kpiWarehouseCount').textContent = String(whCount).padStart(2, '0');
             if (byId('kpiLongestOutage')) byId('kpiLongestOutage').textContent = maxDurationStr;
+
+            renderVisibilityPreview();
         }
 
         function exportPDF() {
@@ -902,6 +1390,16 @@
             window.focus();
             window.print();
             setTimeout(function() { document.title = originalTitle; }, 1000);
+        }
+
+        function onRowInput(e) {
+            var t = e.target;
+            if (t && t.classList) {
+                var row = t.closest('.unit-card, .vis-row');
+                if (row && (t.classList.contains('u-id') || t.classList.contains('v-id'))) applyLookupToRow(row, false);
+                if (t.classList.contains('u-client') || t.classList.contains('v-client')) t.removeAttribute('data-auto');
+            }
+            updatePreview();
         }
 
         function bindAllEvents() {
@@ -924,9 +1422,47 @@
                         updatePreview();
                     }
                 });
-                byId('unitsContainer').addEventListener('input', updatePreview);
-                byId('unitsContainer').addEventListener('change', updatePreview);
+                byId('unitsContainer').addEventListener('input', onRowInput);
+                byId('unitsContainer').addEventListener('change', onRowInput);
             }
+
+            // Weather & visibility
+            if (byId('visibilityStatus')) {
+                byId('visibilityStatus').addEventListener('change', function() { setVisibilityMode(this.value, true); });
+            }
+            if (byId('addVisBtn')) byId('addVisBtn').addEventListener('click', function(e) { e.preventDefault(); createVisRow(); });
+            if (byId('visContainer')) {
+                byId('visContainer').addEventListener('click', function(e) {
+                    if (e.target && e.target.classList.contains('remove-vis-btn')) {
+                        var r = e.target.closest('.vis-row');
+                        if (r) r.remove();
+                        updatePreview();
+                    }
+                });
+                byId('visContainer').addEventListener('input', onRowInput);
+                byId('visContainer').addEventListener('change', onRowInput);
+            }
+            if (byId('visSummary')) byId('visSummary').addEventListener('input', updatePreview);
+
+            // Site directory modal
+            if (byId('openSiteBtn')) byId('openSiteBtn').addEventListener('click', function() { refreshSiteDirUI(); byId('siteModal').classList.remove('hidden'); });
+            if (byId('closeSiteBtn')) byId('closeSiteBtn').addEventListener('click', function() { byId('siteModal').classList.add('hidden'); });
+            if (byId('siteFileInput')) byId('siteFileInput').addEventListener('change', function() { handleSiteFile(this.files[0]); this.value = ''; });
+            if (byId('importPasteBtn')) byId('importPasteBtn').addEventListener('click', function() {
+                var t = byId('sitePasteInput').value;
+                if (importRows(parseDelimited(t), 'Pasted')) byId('sitePasteInput').value = '';
+            });
+            if (byId('saveSyncBtn')) byId('saveSyncBtn').addEventListener('click', function() {
+                var u = byId('siteSyncUrl').value.trim();
+                if (!u) return;
+                localStorage.setItem(SITE_SYNC_KEY, u);
+                setSiteStatus('Sync হচ্ছে...', false);
+                syncFromUrl(false);
+            });
+            if (byId('clearSyncBtn')) byId('clearSyncBtn').addEventListener('click', function() {
+                localStorage.removeItem(SITE_SYNC_KEY);
+                refreshSiteDirUI();
+            });
 
             if (byId('reportPurpose')) {
                 byId('reportPurpose').addEventListener('change', function() {
@@ -981,7 +1517,10 @@
         function initApp() {
             setNowDateTime();
             refreshKeyBadge();
+            loadSiteDir();
             bindAllEvents();
+            syncFromUrl(true);
+            setInterval(function() { syncFromUrl(true); }, 15 * 60 * 1000);
             createUnitCard();
             updatePreview();
         }

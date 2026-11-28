@@ -1,0 +1,42 @@
+name: Sync site list from SharePoint
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # every 15 minutes (GitHub may delay a few minutes)
+  workflow_dispatch:           # manual "Run workflow" button
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-sites
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install openpyxl requests
+
+      - name: Build sites.json from the workbook
+        env:
+          SHEET_URL: ${{ secrets.SHEET_URL }}
+        run: python scripts/sync_sites.py
+
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- sites.json && git ls-files --error-unmatch sites.json >/dev/null 2>&1; then
+            echo "sites.json unchanged"; exit 0
+          fi
+          git config user.name "yte-sync-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add sites.json
+          git commit -m "Auto-sync site list from SharePoint"
+          git push
