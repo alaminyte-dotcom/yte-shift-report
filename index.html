@@ -56,7 +56,7 @@
             <div class="flex items-center space-x-3">
                 <img src="logo.png" alt="YTE Logo" class="h-10 bg-white px-2 py-1 rounded" onerror="this.style.display='none'">
                 <div>
-                    <h1 class="text-base font-bold tracking-tight text-white">YTE Control Room — Standardized Report Portal (v4.8)</h1>
+                    <h1 class="text-base font-bold tracking-tight text-white">YTE Control Room — Standardized Report Portal (v4.10)</h1>
                     <p class="text-[11px] text-sky-300">Shift Handover & Regular Network Status Generator</p>
                 </div>
             </div>
@@ -259,6 +259,7 @@
                     <div class="text-right">
                         <span id="prevBadgeType" class="bg-[#081526] text-white text-[10px] font-bold px-2.5 py-1 rounded uppercase tracking-wider">Shift Handover</span>
                         <p id="prevDate" class="text-sm font-extrabold text-slate-900 mt-1.5">19 November 2026</p>
+                        <p id="prevTime" class="text-[11px] font-bold text-slate-700">Reporting Time: --:--</p>
                         <p id="prevMeta" class="text-[11px] text-slate-600 font-medium">For: TXP Protect Operations</p>
                     </div>
                 </div>
@@ -276,9 +277,9 @@
                         <p class="text-[9px] font-bold text-slate-600 uppercase">Warehouse</p>
                         <p id="kpiWarehouseCount" class="text-xl font-extrabold text-[#081526] mt-0.5">00</p>
                     </div>
-                    <div class="bg-orange-50 border border-orange-200 p-2.5 rounded-lg">
-                        <p class="text-[9px] font-bold text-orange-700 uppercase">Longest Outage</p>
-                        <p id="kpiLongestOutage" class="text-base font-extrabold text-orange-800 mt-1">0h 0m</p>
+                    <div class="bg-sky-50 border border-sky-200 p-2.5 rounded-lg">
+                        <p class="text-[9px] font-bold text-sky-800 uppercase">Weather Affected MST/MSU</p>
+                        <p id="kpiWeatherCount" class="text-xl font-extrabold text-sky-800 mt-0.5">00</p>
                     </div>
                 </div>
 
@@ -352,6 +353,8 @@
                                 <tr class="border-b border-orange-200 text-[#9a3412] font-extrabold uppercase text-[9px]">
                                     <th class="p-2.5">UNIT</th>
                                     <th class="p-2.5">CLIENT</th>
+                                    <th class="p-2.5">SITE LOCATION</th>
+                                    <th class="p-2.5">CITY</th>
                                     <th class="p-2.5">OFFLINE / ISSUE SINCE</th>
                                     <th class="p-2.5">DOWNTIME</th>
                                     <th class="p-2.5">DURATION</th>
@@ -360,7 +363,7 @@
                             </thead>
                             <tbody id="overallSummaryTableBody" class="divide-y divide-dashed divide-orange-200">
                                 <tr>
-                                    <td colspan="6" class="p-3 text-center text-slate-400 italic">No active outages logged.</td>
+                                    <td colspan="8" class="p-3 text-center text-slate-400 italic">No active outages logged.</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -380,7 +383,9 @@
                             <thead>
                                 <tr class="border-b border-sky-200 text-sky-900 font-extrabold uppercase text-[9px]">
                                     <th class="p-2.5">UNIT</th>
-                                    <th class="p-2.5">CLIENT / SITE</th>
+                                    <th class="p-2.5">CLIENT</th>
+                                    <th class="p-2.5">SITE LOCATION</th>
+                                    <th class="p-2.5">CITY</th>
                                     <th class="p-2.5">CAUSE</th>
                                     <th class="p-2.5">SEVERITY</th>
                                     <th class="p-2.5">AFFECTED CAMS</th>
@@ -514,6 +519,14 @@
                         '</select>' +
                     '</div>' +
                 '</div>' +
+                '<div>' +
+                    '<label class="block text-[10px] font-bold text-slate-600">Site Location (Dispatch)</label>' +
+                    '<input type="text" placeholder="Auto from site list (editable)" class="u-addr border border-slate-300 rounded p-1.5 text-xs w-full">' +
+                '</div>' +
+                '<div>' +
+                    '<label class="block text-[10px] font-bold text-slate-600">City</label>' +
+                    '<input type="text" placeholder="Auto from site list (editable)" class="u-city border border-slate-300 rounded p-1.5 text-xs w-full">' +
+                '</div>' +
                 '<div class="grid grid-cols-3 gap-2">' +
                     '<div>' +
                         '<label class="block text-[10px] font-bold text-slate-600">Online Cams</label>' +
@@ -605,6 +618,16 @@
             return key ? (siteDir.map[key] || null) : null;
         }
 
+        // Sheet column "DISPATCH LOCATION" is free text. Keep the street address, drop the noise.
+        function cleanAddress(raw) {
+            var t = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+            var m = t.match(/nearest physical address\s*:?\s*(.+?)\)?\s*$/i);
+            if (m) return m[1].trim();
+            m = t.match(/client provided address\s*:?\s*(.+?)\s*(?:\||$)/i);
+            if (m) return m[1].trim();
+            return t.replace(/^MST\s+ph\w*\s+location\s*:?\s*/i, '');
+        }
+
         // Serial order for the final report: all MSU by number, then all MST by number.
         // Anything that is not a recognisable unit id goes last (original order kept).
         function unitSortKey(raw) {
@@ -663,9 +686,8 @@
                 var site = siteCol !== -1 ? String(rw[siteCol] == null ? '' : rw[siteCol]).trim() : '';
                 var city = cityCol !== -1 ? String(rw[cityCol] == null ? '' : rw[cityCol]).trim() : '';
                 if (!comp && !site) continue;
-                var hintTxt = city || (site.length > 60 ? site.slice(0, 57) + '...' : site);
                 var k = unitKey(idVal);
-                if (k) map[k] = { company: comp || site, site: comp ? hintTxt : city };
+                if (k) map[k] = { company: comp || site, site: city, address: comp ? cleanAddress(site) : '' };
             }
             return Object.keys(map).length ? map : null;
         }
@@ -813,7 +835,7 @@
                         return a.localeCompare(b, undefined, { numeric: true });
                     }).map(function(k) {
                         var v = siteDir.map[k];
-                        return '<tr class="border-b border-slate-100"><td class="p-1.5 font-bold text-[#081526]">' + escHtml(k) + '</td><td class="p-1.5">' + escHtml(v.company) + '</td><td class="p-1.5 text-slate-500">' + escHtml(v.site) + '</td></tr>';
+                        return '<tr class="border-b border-slate-100"><td class="p-1.5 font-bold text-[#081526]">' + escHtml(k) + '</td><td class="p-1.5">' + escHtml(v.company) + '</td><td class="p-1.5 text-slate-500">' + escHtml(v.site) + '</td><td class="p-1.5 text-slate-500">' + escHtml(v.address || '') + '</td></tr>';
                     }).join('') + '</tbody></table>';
                 } else {
                     prev.classList.add('hidden');
@@ -828,6 +850,8 @@
             var idInp = row.querySelector('.u-id, .v-id');
             var clInp = row.querySelector('.u-client, .v-client');
             var hint = row.querySelector('.u-site-hint, .v-site-hint');
+            var adInp = row.querySelector('.u-addr, .v-addr');
+            var ctInp = row.querySelector('.u-city, .v-city');
             if (!idInp || !clInp) return;
             var hit = lookupUnit(idInp.value);
             if (hit) {
@@ -835,9 +859,19 @@
                     clInp.value = hit.company;
                     clInp.setAttribute('data-auto', '1');
                 }
-                if (hint) hint.textContent = hit.site ? ('📍 ' + hit.site) : '✓ Site list থেকে';
+                if (adInp && (force || !adInp.value.trim() || adInp.getAttribute('data-auto') === '1')) {
+                    adInp.value = hit.address || '';
+                    if (hit.address) adInp.setAttribute('data-auto', '1'); else adInp.removeAttribute('data-auto');
+                }
+                if (ctInp && (force || !ctInp.value.trim() || ctInp.getAttribute('data-auto') === '1')) {
+                    ctInp.value = hit.site || '';
+                    if (hit.site) ctInp.setAttribute('data-auto', '1'); else ctInp.removeAttribute('data-auto');
+                }
+                if (hint) hint.textContent = (hit.site || hit.address) ? ('📍 ' + (hit.site || hit.address)) : '✓ Site list থেকে';
             } else {
                 if (clInp.getAttribute('data-auto') === '1') { clInp.value = ''; clInp.removeAttribute('data-auto'); }
+                if (adInp && adInp.getAttribute('data-auto') === '1') { adInp.value = ''; adInp.removeAttribute('data-auto'); }
+                if (ctInp && ctInp.getAttribute('data-auto') === '1') { ctInp.value = ''; ctInp.removeAttribute('data-auto'); }
                 if (hint) hint.textContent = (idInp.value.trim() && Object.keys(siteDir.map).length) ? 'Site list-এ পাওয়া যায়নি' : '';
             }
         }
@@ -868,6 +902,14 @@
                             '<option>Fog</option><option>Snow</option><option>Rain</option><option>Frost / Ice on Lens</option>' +
                             '<option>Water Droplets on Lens</option><option>Storm / Strong Wind</option><option>Low Light / Glare</option><option>Other</option>' +
                         '</select></div>' +
+                '</div>' +
+                '<div>' +
+                    '<label class="block text-[10px] font-bold text-slate-600">Site Location (Dispatch)</label>' +
+                    '<input type="text" placeholder="Auto from site list (editable)" class="v-addr border border-slate-300 rounded p-1.5 text-xs w-full">' +
+                '</div>' +
+                '<div>' +
+                    '<label class="block text-[10px] font-bold text-slate-600">City</label>' +
+                    '<input type="text" placeholder="Auto from site list (editable)" class="v-city border border-slate-300 rounded p-1.5 text-xs w-full">' +
                 '</div>' +
                 '<div class="grid grid-cols-12 gap-2 items-end">' +
                     '<div class="col-span-3"><label class="block text-[10px] font-bold text-slate-600">Severity</label>' +
@@ -910,6 +952,8 @@
                     rows.push({
                         id: unitKey(id) || id,
                         client: r.querySelector('.v-client').value.trim() || '—',
+                        addr: r.querySelector('.v-addr').value.trim(),
+                        city: r.querySelector('.v-city').value.trim(),
                         cause: r.querySelector('.v-cause').value,
                         sev: r.querySelector('.v-sev').value,
                         cams: r.querySelector('.v-cams').value.trim() || 'All',
@@ -919,6 +963,7 @@
             }
 
             rows.sort(function(a, b) { return cmpUnits(a.id, b.id); });
+            if (byId('kpiWeatherCount')) byId('kpiWeatherCount').textContent = String(rows.length).padStart(2, '0');
 
             if (mode === 'AFFECTED' && rows.length) {
                 badge.className = 'bg-sky-100 text-sky-900 border border-sky-300 text-[9px] font-bold px-2 py-0.5 rounded-full';
@@ -929,6 +974,8 @@
                     return '<tr>' +
                         '<td class="p-2.5 font-extrabold text-[#081526]">' + escHtml(v.id) + '</td>' +
                         '<td class="p-2.5 font-medium text-slate-700">' + escHtml(v.client) + '</td>' +
+                        '<td class="p-2.5 text-slate-600">' + (v.addr ? escHtml(v.addr) : '—') + '</td>' +
+                        '<td class="p-2.5 text-slate-600">' + (v.city ? escHtml(v.city) : '—') + '</td>' +
                         '<td class="p-2.5 font-bold text-sky-900">' + escHtml(v.cause) + '</td>' +
                         '<td class="p-2.5 font-extrabold ' + sevCls + '">' + escHtml(v.sev) + '</td>' +
                         '<td class="p-2.5 text-slate-700">' + escHtml(v.cams) + '</td>' +
@@ -1183,6 +1230,12 @@
                     byId('prevDate').textContent = parsedRep.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
                 }
             }
+            if (repDt && byId('prevTime')) {
+                var parsedTime = new Date(repDt);
+                if (!isNaN(parsedTime.getTime())) {
+                    byId('prevTime').textContent = 'Reporting Time: ' + parsedTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+                }
+            }
             if (byId('prevMeta')) byId('prevMeta').textContent = 'For: ' + ((byId('preparedFor') && byId('preparedFor').value) || 'Operations');
             if (byId('prevFooterSup')) byId('prevFooterSup').textContent = 'Verified By: ' + ((byId('preparedBy') && byId('preparedBy').value) || 'Shift Supervisor');
 
@@ -1209,6 +1262,8 @@
                 var id = card.querySelector('.u-id').value.trim();
                 id = unitKey(id) || id;   // show "3" as MSU-3 and "Tower 5" as MST-5 in the report
                 var client = card.querySelector('.u-client').value.trim();
+                var addr = card.querySelector('.u-addr').value.trim();
+                var city = card.querySelector('.u-city').value.trim();
                 var state = card.querySelector('.u-state').value;
                 var camOn = card.querySelector('.u-cam-on').value || 0;
                 var camOff = card.querySelector('.u-cam-off').value || 0;
@@ -1261,6 +1316,8 @@
                                         '</span>' +
                                     '</div>' +
                                     '<p class="text-xs font-semibold text-slate-600 mt-0.5">' + cName + '</p>' +
+                                    (addr ? '<p class="text-[10px] text-slate-500 leading-snug">Site Location: ' + escHtml(addr) + '</p>' : '') +
+                                    (city ? '<p class="text-[10px] text-slate-500 leading-snug">City: ' + escHtml(city) + '</p>' : '') +
                                 '</div>' +
                             '</div>' +
                             '<div class="text-right">' +
@@ -1292,6 +1349,8 @@
                     tr.innerHTML =
                         '<td class="p-2.5 font-extrabold text-[#081526]">' + (id || 'N/A') + '</td>' +
                         '<td class="p-2.5 font-medium text-slate-700">' + cName + '</td>' +
+                        '<td class="p-2.5 text-slate-600">' + (addr ? escHtml(addr) : '—') + '</td>' +
+                        '<td class="p-2.5 text-slate-600">' + (city ? escHtml(city) : '—') + '</td>' +
                         '<td class="p-2.5 text-slate-700">' + formatDateNice(since) + '</td>' +
                         '<td class="p-2.5 font-extrabold text-[#7c2d12]">' + dur.text + '</td>' +
                         '<td class="p-2.5 text-slate-600">' + (dur.over24 ? 'Over 24 hrs' : 'Under 24 hrs') + '</td>' +
@@ -1302,7 +1361,7 @@
 
             if (cardIndex === 0) {
                 container.innerHTML = '<div class="border border-slate-200 rounded-xl p-4 text-center text-xs text-slate-400 italic bg-slate-50">No offline or lagging units reported. All systems operating normally.</div>';
-                summaryTbody.innerHTML = '<tr><td colspan="6" class="p-3 text-center text-slate-400 italic">No active outages logged.</td></tr>';
+                summaryTbody.innerHTML = '<tr><td colspan="8" class="p-3 text-center text-slate-400 italic">No active outages logged.</td></tr>';
             }
 
             var clientKeys = Object.keys(clientMap);
@@ -1377,7 +1436,6 @@
             if (byId('kpiOfflineCount')) byId('kpiOfflineCount').textContent = String(offlineCount).padStart(2, '0');
             if (byId('kpiLaggingCount')) byId('kpiLaggingCount').textContent = String(laggingCount).padStart(2, '0');
             if (byId('kpiWarehouseCount')) byId('kpiWarehouseCount').textContent = String(whCount).padStart(2, '0');
-            if (byId('kpiLongestOutage')) byId('kpiLongestOutage').textContent = maxDurationStr;
 
             renderVisibilityPreview();
         }
@@ -1397,7 +1455,7 @@
             if (t && t.classList) {
                 var row = t.closest('.unit-card, .vis-row');
                 if (row && (t.classList.contains('u-id') || t.classList.contains('v-id'))) applyLookupToRow(row, false);
-                if (t.classList.contains('u-client') || t.classList.contains('v-client')) t.removeAttribute('data-auto');
+                if (t.classList.contains('u-client') || t.classList.contains('v-client') || t.classList.contains('u-addr') || t.classList.contains('v-addr') || t.classList.contains('u-city') || t.classList.contains('v-city')) t.removeAttribute('data-auto');
             }
             updatePreview();
         }
