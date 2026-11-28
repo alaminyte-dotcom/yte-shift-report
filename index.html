@@ -56,7 +56,7 @@
             <div class="flex items-center space-x-3">
                 <img src="logo.png" alt="YTE Logo" class="h-10 bg-white px-2 py-1 rounded" onerror="this.style.display='none'">
                 <div>
-                    <h1 class="text-base font-bold tracking-tight text-white">YTE Control Room — Standardized Report Portal (v4.10)</h1>
+                    <h1 class="text-base font-bold tracking-tight text-white">YTE Control Room — Standardized Report Portal (v4.11)</h1>
                     <p class="text-[11px] text-sky-300">Shift Handover & Regular Network Status Generator</p>
                 </div>
             </div>
@@ -621,11 +621,19 @@
         // Sheet column "DISPATCH LOCATION" is free text. Keep the street address, drop the noise.
         function cleanAddress(raw) {
             var t = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
-            var m = t.match(/nearest physical address\s*:?\s*(.+?)\)?\s*$/i);
-            if (m) return m[1].trim();
-            m = t.match(/client provided address\s*:?\s*(.+?)\s*(?:\||$)/i);
-            if (m) return m[1].trim();
-            return t.replace(/^MST\s+ph\w*\s+location\s*:?\s*/i, '');
+            if (!t) return '';
+            var cm = t.match(/(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+            var coords = cm ? (cm[1] + ', ' + cm[2]) : '';
+            var street = '';
+            var m = t.match(/nearest (?:physical )?address\s*:?\s*(.+?)\)?\s*$/i);
+            if (m) street = m[1].trim();
+            else {
+                m = t.match(/client provided address\s*:?\s*(.+?)\s*(?:\||$)/i);
+                if (m) street = m[1].trim();
+                else if (!cm) street = t.replace(/^MST\s+ph\w*\s+location\s*:?\s*/i, '');
+            }
+            if (street && coords) return street + ' (' + coords + ')';
+            return street || coords;
         }
 
         // Serial order for the final report: all MSU by number, then all MST by number.
